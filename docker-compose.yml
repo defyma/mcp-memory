@@ -1,0 +1,33 @@
+services:
+  mcp-memory:
+    image: defyma/mcp-service:latest
+    container_name: mcp-memory
+    restart: unless-stopped
+    environment:
+      # V1 deploy flow keeps bearer auth in nginx, so backend stays anonymous.
+      MCP_ALLOW_ANONYMOUS_ACCESS: "true"
+      # Final V1 deploy history added this to fix nginx -> backend 502.
+      MCP_HTTP_PORT: "8000"
+      MCP_HTTP_HOST: "0.0.0.0"
+      # Final V1 deploy history switched from CHROMA_DB_PATH to this sqlite-vec path.
+      MCP_MEMORY_SQLITE_PATH: /app/chroma_db/memory.db
+      BACKUP_PATH: /app/backups
+    volumes:
+      - ./data/chroma_db:/app/chroma_db
+      - ./data/backups:/app/backups
+    expose:
+      - "8000"
+
+  nginx:
+    image: nginx:alpine
+    container_name: mcp-memory-nginx
+    restart: unless-stopped
+    environment:
+      BEARER_TOKEN: ${BEARER_TOKEN}
+      NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+    depends_on:
+      - mcp-memory
+    ports:
+      - "${PORT:-8787}:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/templates/nginx.conf.template:ro
